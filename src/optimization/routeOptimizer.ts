@@ -4,13 +4,14 @@ import type {Matrix} from './matrix'
 import {nearestNeighbor} from './nearestNeighbor'
 import {comparableScores, priorityPenalty} from './scoring'
 import {improve} from './twoOpt'
+import {planTime} from '../utils/time'
 
 export function edgeOrder(order:number[],returnToStart:boolean) {
   const path = [0,...order,...(returnToStart?[0]:[])]
   return path.slice(1).map((to,i) => [path[i],to] as const)
 }
 export function estimate(plan:Plan,matrix:Matrix,order:number[]) {
-  const start = Date.parse(plan.departure)
+  const start = planTime(plan.departure, plan.timeZone)
   let time = start
   let distance = 0
   let missed = 0
@@ -21,7 +22,7 @@ export function estimate(plan:Plan,matrix:Matrix,order:number[]) {
     time += edge.seconds*1000
     distance += edge.meters
     if (!to) continue
-    const visit = visitStop(plan.stops[to-1],time)
+    const visit = visitStop(plan.stops[to-1],time,plan.timeZone)
     timeline.push(visit)
     time = visit.departure
     if (visit.stop.hard && visit.late) missed++

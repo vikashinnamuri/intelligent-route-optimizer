@@ -1,5 +1,6 @@
 import type {Incident, Leg, Stop} from '../types'
 import {pathsMeet} from '../utils/geo'
+import {planTime, type PlanTimeZone} from '../utils/time'
 
 export function incidentMatch(leg: Leg, incidents: Incident[], start: number, end: number) {
   const matches: Incident[] = []
@@ -16,7 +17,7 @@ export function incidentMatch(leg: Leg, incidents: Incident[], start: number, en
   }
   return {matches,blocked,uncertain}
 }
-export function visitStop(stop:Stop, arrival:number) {
-  const start = Math.max(arrival, Date.parse(stop.ready)||0)
-  return {stop, arrival, departure:start+stop.minutes*60000, wait:start-arrival, late:Math.max(0,arrival-(Date.parse(stop.deadline)||Infinity))}
+export function visitStop(stop:Stop, arrival:number, zone?:PlanTimeZone) {
+  const start = Math.max(arrival, planTime(stop.ready, zone)||0)
+  return {stop, arrival, departure:start+stop.minutes*60000, wait:start-arrival, late:Math.max(0,arrival-(planTime(stop.deadline, zone)||Infinity))}
 }

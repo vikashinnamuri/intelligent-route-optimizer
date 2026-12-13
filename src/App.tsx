@@ -7,7 +7,7 @@ import {RouteForm} from './components/RouteForm'
 import {RouteMap} from './components/RouteMap'
 import {Comparison,MetricCards,Timeline} from './components/Results'
 import {Settings} from './pages/Settings'
-import {Feasibility} from './pages/Feasibility'
+import {Feasibility,ProcessingStages} from './pages/Feasibility'
 
 const tabs = [{id:'dashboard',label:'Dashboard',Icon:LayoutDashboard},{id:'feasibility',label:'Feasibility',Icon:ClipboardCheck},{id:'settings',label:'API Settings',Icon:Settings2}] as const
 const currentPage = () => tabs.find(tab=>tab.id===location.hash.slice(1))?.id ?? 'dashboard'
@@ -47,12 +47,13 @@ export default function App() {
         </div>
         <div className="work-grid"><RouteForm workspace={workspace}/><div className="stack">
           <RouteMap plan={displayed??plan} results={displayed?selection.results:[]} active={selectedIndex} setActive={setActive} mode={mode}/>
-          <div className="panel run-panel"><div><strong>{progress || 'Find the best eligible route'}</strong><p aria-live="polite">{notice || (progress?'You can cancel the remaining requests.':'Compare duration, distance, closures, weather, and stop priorities.')}</p></div>
+          <div className="panel run-panel"><div><strong aria-live="polite">{progress || 'Find the best eligible route'}</strong><p aria-live="polite">{notice || (progress?'You can cancel the remaining requests.':'Compare duration, distance, closures, weather, and stop priorities.')}</p></div>
             {progress?<button type="button" className="button secondary" onClick={workspace.cancel}>Cancel</button>:<button type="button" className="button primary" disabled={!!testing} onClick={()=>{setActive(3);void workspace.run()}}><Zap size={17}/> Optimize route</button>}</div>
           {displayed && !usable && <div className="mode-strip">Select an evaluated route in the comparison to inspect its details.</div>}
           <MetricCards route={usable}/>
           {displayed&&<Comparison {...selection} active={selectedIndex} setActive={setActive}/>}
-          {usable&&<Timeline route={usable}/>}
+          {usable&&<Timeline route={usable} zone={displayed?.timeZone}/>}
+          {!!Object.keys(workspace.stageLog).length&&<ProcessingStages log={workspace.stageLog} demo={mode==='Demo'}/>}
         </div></div>
       </>}
       <footer>Intelligent Route Optimizer <span>Browser-based feasibility prototype</span></footer>

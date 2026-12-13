@@ -27,6 +27,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:mobile -- --workers=2
       - run: npm run build
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'

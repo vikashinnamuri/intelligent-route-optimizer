@@ -1,12 +1,9 @@
 import type {Incident, Leg, Plan, Point, Stop} from '../types'
 import {meters} from '../utils/geo'
-export function localTime(date: Date) {
-  const shifted = new Date(date.getTime()-date.getTimezoneOffset()*60000)
-  return shifted.toISOString().slice(0,16)
-}
+import {defaultDeparture} from '../utils/time'
 export const newStop = (): Stop => ({id:crypto.randomUUID(),name:'',address:'',minutes:10,priority:'Medium',deadline:'',ready:'',hard:false})
 export function demoPlan(): Plan {
-  const departure = localTime(new Date(Date.now()+15*60000))
+  const departure = defaultDeparture()
   return {
     start:{id:'start',name:'Operations hub',address:'1 Ferry Building, San Francisco',point:[37.7955,-122.3937]},
     stops:[

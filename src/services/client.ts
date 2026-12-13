@@ -2,7 +2,7 @@ import type {Provider, Trace} from '../types'
 
 export type Connection = 'Connected' | 'Invalid credentials' | 'API permission unavailable' | 'Quota exceeded' | 'CORS or network failure' | 'Not configured'
 export class ApiError extends Error {
-  constructor(public status: Connection | 'Request rejected', public code?: number) { super(status) }
+  constructor(public status: Connection | 'Request rejected', public code?: number) { super(status); this.name = 'ApiError' }
 }
 export function classify(code: number, body: unknown): ApiError {
   const content = JSON.stringify(body ?? '').toLowerCase()

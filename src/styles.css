@@ -132,3 +132,26 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;padding
 @media(min-width:880px){.work-grid{grid-template-columns:minmax(290px,0.95fr) minmax(0,2.1fr)}.overview article{padding:16px}.intro{padding-top:39px}}
 @media(max-width:480px){nav{width:100%}.topbar-inner{gap:4px}.intro{padding-top:23px}.topbar nav a{padding-inline:8px}.panel-heading{padding:13px}.route-config fieldset{padding:10px}.mode-strip button{margin-left:0}.run-panel .button{width:100%}.map-legend .chip{min-height:38px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Keep native WebKit date controls within their grid track and retain the system picker. */
+.field > input[type="datetime-local"]{display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;text-align:start}
+.field > input[type="datetime-local"]::-webkit-date-and-time-value{min-inline-size:0;max-inline-size:100%;text-align:start}
+.field > input[type="datetime-local"]::-webkit-datetime-edit{padding:0;min-inline-size:0}
+.field > select{overflow:hidden;text-overflow:ellipsis}
+.input-action > input{flex:1 1 0%;min-inline-size:0}
+.address-feedback:not(:empty){margin-top:5px}
+.confirmed,.stop-label small.confirmed{color:var(--accent);font-weight:700}
+.invalid-card,.field input[aria-invalid="true"]{border-color:#af3c44}
+.field-issues{display:grid;gap:3px;padding:0;margin:6px 0;list-style:none;color:#a52c34;font-size:.78rem;overflow-wrap:anywhere}
+.wait-warning{color:#784f1d}
+.matches button{min-height:44px;overflow-wrap:anywhere}
+.stop-actions .icon-button{min-width:44px;min-height:44px}
+.map-key{padding:0 13px 11px}
+.stage-list{margin:0}
+.stage-list > div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.stage-list dt{font-weight:680}
+.stage-list dd{margin:0;text-align:right}
+.stage-list small{display:block;color:var(--muted);font-weight:400}
+.stage-list .stage-detail{grid-column:1/-1;text-align:start;overflow-wrap:anywhere;color:var(--muted);font-size:.78rem}
+@media(max-width:879px){.run-panel{order:-1}}
+@media(max-width:480px){.coordinates summary,.stop-card summary{min-height:44px}}

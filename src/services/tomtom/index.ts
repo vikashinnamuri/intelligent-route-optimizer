@@ -14,7 +14,8 @@ type IncidentResponse = {incidents?: {geometry?: {type: string; coordinates: num
 }}[]}
 const base = 'https://api.tomtom.com'
 export function parseGeocoding(data: SearchResponse): Place[] {
-  return (data.results ?? []).flatMap(item => {
+  if (!Array.isArray(data.results)) return []
+  return data.results.flatMap(item => {
     const address = item.address?.freeformAddress
     const point: Point | undefined = item.position && [item.position.lat,item.position.lon]
     return address && validPoint(point) ? [{id: item.id, name: address, address, point}] : []
@@ -35,7 +36,9 @@ export function parseRoutes(data: RoutingResponse): Leg[] {
 }
 export async function geocode(client: ApiClient, key: string, query: string, signal: AbortSignal) {
   if (!key) throw new ApiError('Not configured')
-  const url = endpoint(base + '/search/2/geocode/' + encodeURIComponent(query) + '.json', {key, limit: '5'})
+  const params: Record<string,string> = {key,limit:'5'}
+  if (/,\s*India$/i.test(query)) params.countrySet='IN'
+  const url = endpoint(base + '/search/2/geocode/' + encodeURIComponent(query) + '.json', params)
   return parseGeocoding(await client.get<SearchResponse>('TomTom','Address search',query.toLowerCase(),url,signal))
 }
 export async function route(client: ApiClient, key: string, a: Point, b: Point, time: number, vehicle: Vehicle, avoid: boolean, signal: AbortSignal, detailed = false): Promise<Leg[]> {
