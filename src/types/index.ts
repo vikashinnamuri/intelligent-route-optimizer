@@ -1,3 +1,5 @@
+import type {PlanTimeZone} from '../utils/time'
+
 export type Point = [lat: number, lon: number]
 export type Provider = 'TomTom' | 'Google Routes' | 'OpenWeather'
 export type Mode = 'Demo' | 'Live'
@@ -5,7 +7,7 @@ export type Priority = 'Critical' | 'High' | 'Medium' | 'Low'
 export type Vehicle = 'car' | 'truck' | 'motorcycle'
 export type Place = {id: string; name: string; address: string; point?: Point}
 export type Stop = Place & {priority: Priority; minutes: number; deadline: string; hard: boolean; ready: string}
-export type Plan = {start: Place; stops: Stop[]; departure: string; vehicle: Vehicle; returnToStart: boolean; fixedEnd: string; avoidTolls: boolean}
+export type Plan = {start: Place; stops: Stop[]; departure: string; timeZone?: PlanTimeZone; vehicle: Vehicle; returnToStart: boolean; fixedEnd: string; avoidTolls: boolean}
 export type Leg = {seconds: number; meters: number; delay: number | null; noTraffic: number | null; geometry: Point[]; tollSections: Point[][]; tollKnown: boolean; alternatives: number[]; coarseTraffic?: boolean; received?: number}
 export type Incident = {id: string; type: string; closure: boolean; path: Point[]; start?: string; end?: string}
 export type Weather = {point: Point; time: number; forecast: boolean; temperature: number; rain: number | null; visibility: number | null; wind: number; condition: string; risk: number; complete: boolean}

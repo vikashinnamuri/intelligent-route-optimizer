@@ -47,6 +47,8 @@ npm run dev
 npm run lint
 npm run typecheck
 npm test
+npx playwright install chromium webkit
+npm run test:mobile
 npm run build
 npm run preview
 ```
@@ -63,6 +65,10 @@ On GitHub, open **Settings → Pages → Build and deployment → Source** and s
 2. Switch to Live mode. Configure and test the keys. Add and confirm a starting address and two destinations, using their address search results or manually entered coordinates.
 3. Set a near-term departure, add service times, and compare the routes. Add a mandatory deadline and confirm that a violating candidate cannot win.
 4. Review the feasibility report and debugging traces. Repeat with a future departure for weather forecast validation and a supported toll corridor for toll-price validation. Look for missing data, geometry mismatch, provider permission errors and published response timestamps. Run with a low request budget to test early termination.
+
+For a reproducible live run, add the runtime keys and click **Load Chennai Test Route**. The preset uses Asia/Kolkata and initializes departure ten minutes ahead. TomTom resolves the six locations. Choose a suggestion if a location has multiple plausible matches. For a custom route, the date fields and timeline use the device’s local time. Stop time windows are optional. The form flags time-window errors, and the completed timeline warns about predicted waits over two hours.
+
+Playwright runs the mobile geocoding and date-control regressions in Chromium and WebKit at iPhone 13 dimensions. These tests use fixture responses and require no API keys. The feasibility report shows live endpoint evidence separately from browser test fixtures.
 
 ## Known limitations
 

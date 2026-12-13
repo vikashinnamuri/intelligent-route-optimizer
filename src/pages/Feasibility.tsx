@@ -1,6 +1,7 @@
 import {ClipboardCheck,Terminal} from 'lucide-react'
 import type {Workspace} from '../hooks/useWorkspace'
 import type {Candidate,Provider,Trace} from '../types'
+import {stages,type Stage,type StageLog} from '../services/stages'
 
 const report: {label:string;provider:Provider|null;operations:string[];lookup:(route:Candidate)=>boolean;partial:(route:Candidate)=>boolean;limits:string}[] = [
   {label:'Travel duration',provider:'TomTom',operations:['Detailed routing'],lookup:r=>r.legs.length>0,partial:r=>r.legs.some(l=>l.leg.coarseTraffic),limits:'Route estimates depend on departure time, vehicle and traffic coverage.'},
@@ -9,7 +10,7 @@ const report: {label:string;provider:Provider|null;operations:string[];lookup:(r
   {label:'Road closures',provider:'TomTom',operations:['Traffic incidents'],lookup:r=>r.legs.some(l=>l.closure!=='unverified'||l.incidents.length>0),partial:r=>r.closure==='unverified',limits:'The feed covers reported current incidents. Nearby parallel roads or grade-separated crossings can be ambiguous. Future coverage is unverified.'},
   {label:'Toll charges',provider:'Google Routes',operations:['Toll estimate'],lookup:r=>!!r.toll||r.legs.some(l=>l.leg.tollSections.length>0),partial:r=>!r.toll,limits:'Google pricing requires a compatible car route, equivalent geometry and regional coverage. TomTom supplies toll sections.'},
   {label:'Weather conditions',provider:'OpenWeather',operations:['Current weather','3-hour forecast'],lookup:r=>r.weather!==null,partial:r=>!r.weatherComplete,limits:'5-day forecasts arrive in 3-hour periods. Spatial and time sampling can miss localized changes.'},
-  {label:'Destination priority',provider:null,operations:[],lookup:r=>r.timeline.length>0,partial:r=>r.violations.length>0,limits:'The browser evaluates weighted arrivals and hard deadlines using routed durations.'}
+  {label:'Destination priority',provider:null,operations:[],lookup:r=>r.timeline.length>0,partial:r=>r.timeline.length!==r.order.length,limits:'The browser evaluates weighted arrivals and hard deadlines using routed durations.'}
 ]
 function stamp(value:string) {return new Date(value).toLocaleString()}
 export function Feasibility({workspace,active}:{workspace:Workspace;active:number}) {
@@ -32,8 +33,24 @@ export function Feasibility({workspace,active}:{workspace:Workspace;active:numbe
           <p className="muted small">{item.limits}</p></article>
       })}</div>
     </section>
+    <ProcessingStages log={workspace.stageLog} demo={mode==='Demo'}/>
     <Debug traces={client.traces}/>
   </div>
+}
+export function ProcessingStages({log,demo}:{log:StageLog;demo:boolean}) {
+  return <section className="panel">
+    <div className="panel-heading"><div><h2>Processing stages</h2><p>Elapsed work per stage for the current or most recent run.</p></div><Terminal size={21}/></div>
+    <dl className="stage-list panel-content">{(Object.keys(stages) as Stage[]).map(stage=>{
+      const [label,provider] = stages[stage]
+      const entry = log[stage]
+      return <div key={stage}>
+        <dt>{label}<small>{demo && !provider.startsWith('Browser') ? 'Simulated fixtures' : provider}</small></dt>
+        <dd><span className={'chip '+(entry?.status==='Complete'?'selected':'')}>{entry?.status ?? 'Pending'}</span>
+          <small>{entry ? entry.ms+' ms' : '—'}</small></dd>
+        {entry?.error&&<dd className="stage-detail">{entry.error}</dd>}
+      </div>
+    })}</dl>
+  </section>
 }
 function Debug({traces}:{traces:Trace[]}) {
   return <section className="panel"><div className="panel-heading"><div><h2>API debugging</h2><p>Sanitized response summaries from this session.</p></div><Terminal size={21}/></div>
