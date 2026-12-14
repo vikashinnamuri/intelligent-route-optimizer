@@ -1,6 +1,6 @@
 import type {Provider, Trace} from '../types'
 
-export type Connection = 'Connected' | 'Invalid credentials' | 'API permission unavailable' | 'Quota exceeded' | 'CORS or network failure' | 'Not configured'
+export type Connection = 'Connected' | 'Invalid credentials' | 'API permission unavailable' | 'Quota exceeded' | 'Provider unavailable' | 'CORS or network failure' | 'Not configured'
 export class ApiError extends Error {
   constructor(public status: Connection | 'Request rejected', public code?: number, public detail?: string, public hardQuota = false) {
     super([status + (code ? ' (HTTP ' + code + ')' : ''), detail].filter(Boolean).join(' · '))
@@ -26,6 +26,7 @@ function providerDetail(body: unknown, secrets: string[]) {
 export function classify(code: number, body: unknown, secrets: string[] = []): ApiError {
   const content = JSON.stringify(body ?? '').toLowerCase()
   const detail = providerDetail(body,secrets)
+  if (code >= 500) return new ApiError('Provider unavailable',code,detail)
   if (code === 429 || /resource_exhausted|quota/.test(content)) {
     const hard = /(?:daily|monthly|billing|credits|usage_limit).{0,60}(?:quota|limit|exhausted|exceeded)|(?:quota|limit).{0,40}(?:daily|monthly)/.test(content)
     return new ApiError('Quota exceeded',code,detail,hard)

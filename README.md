@@ -28,7 +28,9 @@ Default weights are 37.5% duration, 18.75% traffic concentration, 18.75% distanc
 3. Paste an activated OpenWeather key that can access Current Weather and 5 Day / 3 Hour Forecast into `OPENWEATHER_API_KEY`.
 4. Test each connection in the browser. The settings checks cover TomTom geocoding, Google route computation, and current weather. Use the feasibility report to assess routing, traffic, tolls and forecasts separately.
 
-No key is required for build, tests, deployment, or Demo mode. Runtime keys remain in tab memory and disappear on reload. Requests go only to the relevant provider. Browser credentials remain visible to the person operating that browser and in its network inspector. Use provider restrictions where supported, scoped keys, quotas and billing controls. The debugging panel shows HTTP status, timing, operation and response shape. It excludes URLs, headers, raw error text and credentials.
+No key is required for build, tests, deployment, or Demo mode. **Remember API keys on this device** saves runtime keys in the current browser. Turn it off to remove saved copies from that browser. Requests go only to the relevant provider. Browser credentials remain visible to the person operating that browser and in its network inspector. Use provider restrictions where supported, scoped keys, quotas and billing controls. Connection errors show the HTTP status and a sanitized provider message.
+
+For a private sample build, supply `VITE_TOMTOM_API_KEY`, `VITE_GOOGLE_MAPS_API_KEY`, and `VITE_OPENWEATHER_API_KEY` in an ignored `.env.local` file. The build uses those values to prefill the fields. Anyone who can download that build's JavaScript can extract those values.
 
 The browser enforces CORS. Terminal success does not establish iPhone or other browser access. A CORS rejection and a transport failure can look identical to browser JavaScript. If a provider rejects direct browser requests, the affected metric remains unavailable.
 
