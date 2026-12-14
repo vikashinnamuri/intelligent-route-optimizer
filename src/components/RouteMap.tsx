@@ -47,7 +47,7 @@ export function RouteMap({plan,results,active,setActive,mode}: {plan:Plan;result
       {validPoint(plan.start.point)&&<Marker position={plan.start.point} icon={marker('S',true)}><Popup>{plan.start.address || plan.start.name || 'Starting location'}</Popup></Marker>}
       {ordered.map((value,index) => {
         const stop=plan.stops[value-1]
-        return stop && validPoint(stop.point) ? <Marker key={stop.id} position={stop.point} icon={marker(String(index+1))}><Popup>{stop.name||stop.address} · {stop.priority}</Popup></Marker> : null
+        return stop && validPoint(stop.point) ? <Marker key={stop.id} position={stop.point} icon={marker(String(index+1))}><Popup>{stop.name||stop.address}</Popup></Marker> : null
       })}
       {chosen?.legs.flatMap((item,i) => [
         ...item.incidents.filter(incident=>incident.path.length).map((incident,j)=><CircleMarker key={i+'-i'+j} center={incident.path[0]} radius={7} pathOptions={{color:'#bb3d29',fillOpacity:0.8}}><Popup>{incident.type}{incident.end?' until '+formatPlanTime(Date.parse(incident.end),plan.timeZone):''}</Popup></CircleMarker>),

@@ -26,7 +26,9 @@ export function parseMatrix(data: MatrixResponse, originCount: number, destinati
 
 export async function fetchTravelMatrix(client: ApiClient,key: string,points: Point[],departure: number,vehicle: Vehicle,avoid: boolean,signal: AbortSignal,progress: (status: string)=>void = ()=>{}) {
   const indices = points.map((_,index)=>index)
-  const edgeId = (from:number,to:number) => 'travel-cost:'+JSON.stringify([points[from],points[to],departure,vehicle,avoid])
+  const departAt = departure > Date.now()+1000 ? new Date(departure).toISOString() : 'now'
+  const departureKey = departAt==='now' ? ['now',Math.floor(departure/60000)] : departAt
+  const edgeId = (from:number,to:number) => 'travel-cost:'+JSON.stringify([points[from],points[to],departureKey,vehicle,avoid])
   const data: Matrix = indices.map(from=>indices.map(to=>from===to?null:client.read<Cost>('TomTom',edgeId(from,to)) ?? null))
   const missing = () => indices.flatMap(from=>indices.filter(to=>from!==to && !data[from][to]).map(to=>[from,to] as const))
   const save = (from:number,to:number,cost:Cost) => {
@@ -54,7 +56,6 @@ export async function fetchTravelMatrix(client: ApiClient,key: string,points: Po
       groups.set(id,group)
     }
     try {
-      const departAt = departure > Date.now()+1000 ? new Date(departure).toISOString() : 'now'
       const point = (index:number) => ({point:{latitude:points[index][0],longitude:points[index][1]}})
       for (const {origins,destinations} of groups.values()) {
         const batchSize = Math.max(1,Math.floor(maxCells/destinations.length))

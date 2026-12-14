@@ -1,8 +1,7 @@
 import type {Candidate, Incident, Leg, LegDetail, Mode, Plan, Point, Provider, Timeline, Weather, WeatherRules} from '../types'
-import {incidentMatch, visitStop} from '../optimization/constraints'
+import {incidentMatch} from '../optimization/constraints'
 import {buildMatrix, type Matrix} from '../optimization/matrix'
 import {edgeOrder} from '../optimization/routeOptimizer'
-import {priorityPenalty} from '../optimization/scoring'
 import {sample} from '../utils/geo'
 import {ApiClient, ApiError} from './client'
 import {demoIncidents,demoLeg} from './demo'
@@ -11,7 +10,6 @@ import {weather,weatherRisk} from './openweather'
 import {geocode,incidents,route} from './tomtom'
 import {fetchTravelMatrix} from './tomtom/matrix'
 import {stageTask,type StartStage} from './stages'
-import {planTime} from '../utils/time'
 
 export type Keys = Record<Provider,string>
 export const providers: Provider[] = ['TomTom','Google Routes','OpenWeather']
@@ -44,8 +42,7 @@ async function optional<T>(task:Promise<T>,signal:AbortSignal):Promise<T|null> {
 }
 export async function optimize(plan:Plan,mode:Mode,client:ApiClient,keys:Keys,rules:WeatherRules,limit:number,signal:AbortSignal,progress:(text:string)=>void,startStage:StartStage) {
   const points = [plan.start,...plan.stops].map(place => place.point!)
-  const start = planTime(plan.departure,plan.timeZone)
-  if (mode==='Live' && start < Date.now()) throw new Error('Departure is now in the past. Choose a new departure time.')
+  const start = Date.now()
   const lookup = async (from:number,to:number,time:number) => mode==='Demo'
     ? [demoLeg(points[from],points[to],time),demoLeg(points[from],points[to],time,true)]
     : route(client,keys.TomTom,points[from],points[to],time,plan.vehicle,plan.avoidTolls,signal)
@@ -123,12 +120,7 @@ export async function optimize(plan:Plan,mode:Mode,client:ApiClient,keys:Keys,ru
         ])
         legs.push({leg,start:time,end,incidents:chosen.incidents,incidentReceived:chosen.incidentReceived,closure,weather:samples.filter(item => item!==null),toll:price})
         time=end
-        if (to) {
-          const visit=visitStop(plan.stops[to-1],time,plan.timeZone)
-          timeline.push(visit)
-          if (visit.late && visit.stop.hard) violations.push('Mandatory deadline missed at '+(visit.stop.name || visit.stop.address)+'.')
-          time=visit.departure
-        }
+        if (to) timeline.push({stop:plan.stops[to-1],arrival:end})
       } catch (failure) {
         signal.throwIfAborted()
         error = failure instanceof ApiError ? failure.message : 'Detailed routing failed.'
@@ -144,10 +136,10 @@ export async function optimize(plan:Plan,mode:Mode,client:ApiClient,keys:Keys,ru
     const exact = currency && paid.every(item => item.toll?.currency===currency) && legs.every(item => item.leg.tollKnown)
       ? {currency,amount:paid.reduce((sum,item) => sum+(item.toll?.amount ?? 0),0)} : null
     const observations = legs.flatMap(item => item.weather)
-    routes.push({order,legs,timeline,elapsed:(time-start)/1000,driving:sum('seconds'),distance:sum('meters'),delay:optionalSum('delay'),noTraffic:optionalSum('noTraffic'),toll:exact,
+    routes.push({order,legs,timeline,driving:sum('seconds'),distance:sum('meters'),delay:optionalSum('delay'),noTraffic:optionalSum('noTraffic'),toll:exact,
       weather:observations.length ? Math.max(...observations.map(item => item.risk)) : null,
       weatherComplete:legs.length>0 && legs.every(item => item.weather.length===(item.leg.meters>=80000?2:1) && item.weather.every(sample => sample.complete)),
-      priority:priorityPenalty(timeline,start),violations,error,
+      violations,error,
       closure:legs.some(item => item.closure==='blocked') ? 'blocked' : error || legs.some(item => item.closure==='unverified') ? 'unverified':'clear',score:null,coverage:0})
     final(error?'Failed':'Complete',error)
     if (mode==='Live' && (client.used>=client.budget || client.paused('TomTom'))) break

@@ -10,7 +10,6 @@ const report: {label:string;provider:Provider|null;operations:string[];lookup:(r
   {label:'Road closures',provider:'TomTom',operations:['Traffic incidents'],lookup:r=>r.legs.some(l=>l.closure!=='unverified'||l.incidents.length>0),partial:r=>r.closure==='unverified',limits:'The feed covers reported current incidents. Nearby parallel roads or grade-separated crossings can be ambiguous. Future coverage is unverified.'},
   {label:'Toll charges',provider:'Google Routes',operations:['Toll estimate'],lookup:r=>!!r.toll||r.legs.some(l=>l.leg.tollSections.length>0),partial:r=>!r.toll,limits:'Google pricing requires a compatible car route, equivalent geometry and regional coverage. TomTom supplies toll sections.'},
   {label:'Weather conditions',provider:'OpenWeather',operations:['Current weather','3-hour forecast'],lookup:r=>r.weather!==null,partial:r=>!r.weatherComplete,limits:'5-day forecasts arrive in 3-hour periods. Spatial and time sampling can miss localized changes.'},
-  {label:'Destination priority',provider:null,operations:[],lookup:r=>r.timeline.length>0,partial:r=>r.timeline.length!==r.order.length,limits:'The browser evaluates weighted arrivals and hard deadlines using routed durations.'}
 ]
 function stamp(value:string) {return new Date(value).toLocaleString()}
 export function Feasibility({workspace,active}:{workspace:Workspace;active:number}) {

@@ -1,18 +1,16 @@
-import type {Incident, Leg, Plan, Point, Stop} from '../types'
+import type {Incident, Leg, Plan, Point, Place} from '../types'
 import {meters} from '../utils/geo'
-import {defaultDeparture} from '../utils/time'
-export const newStop = (): Stop => ({id:crypto.randomUUID(),name:'',address:'',minutes:10,priority:'Medium',deadline:'',ready:'',hard:false})
+export const newStop = (): Place => ({id:crypto.randomUUID(),name:'',address:''})
 export function demoPlan(): Plan {
-  const departure = defaultDeparture()
   return {
     start:{id:'start',name:'Operations hub',address:'1 Ferry Building, San Francisco',point:[37.7955,-122.3937]},
     stops:[
-      {...newStop(),name:'Mission District',address:'16th St & Valencia St, San Francisco',point:[37.7651,-122.4219],priority:'Medium',minutes:15},
-      {...newStop(),name:'North Beach',address:'600 Columbus Ave, San Francisco',point:[37.8008,-122.411],priority:'Critical',minutes:8},
-      {...newStop(),name:'Civic Center',address:'1 Dr Carlton B Goodlett Pl, San Francisco',point:[37.7793,-122.4192],priority:'High',minutes:12},
-      {...newStop(),name:'Chase Center',address:'1 Warriors Way, San Francisco',point:[37.7680,-122.3877],priority:'Low',minutes:10}
+      {...newStop(),name:'Mission District',address:'16th St & Valencia St, San Francisco',point:[37.7651,-122.4219]},
+      {...newStop(),name:'North Beach',address:'600 Columbus Ave, San Francisco',point:[37.8008,-122.411]},
+      {...newStop(),name:'Civic Center',address:'1 Dr Carlton B Goodlett Pl, San Francisco',point:[37.7793,-122.4192]},
+      {...newStop(),name:'Chase Center',address:'1 Warriors Way, San Francisco',point:[37.7680,-122.3877]}
     ],
-    departure,vehicle:'car',returnToStart:false,fixedEnd:'',avoidTolls:false
+    vehicle:'car',returnToStart:false,fixedEnd:'',avoidTolls:false
   }
 }
 export function emptyPlan():Plan {

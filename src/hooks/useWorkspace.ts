@@ -66,7 +66,7 @@ export function useWorkspace() {
     if (!resolvedId) resume.current=false
     setPlan(next)
     setIssues(current => {
-      const remaining = inspectPlan(next,mode).issues
+      const remaining = inspectPlan(next)
       return Object.fromEntries(Object.keys(current).filter(id => remaining[id]).map(id => [id,remaining[id]]))
     })
     clearResults()
@@ -134,17 +134,17 @@ export function useWorkspace() {
     const {aborter,start} = begin()
     try {
       const validate = start('inputs')
-      const basic = inspectPlan(plan,mode,false).issues
+      const basic = inspectPlan(plan,false)
       validate(Object.keys(basic).length ? 'Failed' : 'Complete',Object.values(basic).flat()[0])
       const {resolved,errors} = await resolvePlan(plan,mode,aborter.signal,start)
-      const found = {...inspectPlan(resolved,mode).issues}
+      const found = {...inspectPlan(resolved)}
       for (const [id,messages] of Object.entries(errors)) {
         found[id] = [...messages,...(basic[id] ?? [])]
       }
       setIssues(found)
       if (Object.keys(found).length) {
         resume.current = !Object.keys(basic).length && Object.values(errors).some(messages => messages[0].startsWith('Multiple matches'))
-        setNotice(found.departure?.[0] ?? found.plan?.[0] ?? 'Review the highlighted locations and correct their inputs.')
+        setNotice(found.plan?.[0] ?? 'Review the highlighted locations and correct their inputs.')
         return
       }
       if (mode==='Live' && !keys.TomTom) {
@@ -201,6 +201,6 @@ export function useWorkspace() {
     setBudget(next)
   }
   return {mode,plan,updatePlan,changeMode,keys,setKey,connections,client,weights,setWeights,rules,setRules,limit,setLimit,progress,notice,run,cancel,test,testing,selection,runPlan,budget,changeBudget,revision,
-    issues,warnings:inspectPlan(plan,mode,false).warnings,address,loadChennai,stageLog}
+    issues,address,loadChennai,stageLog}
 }
 export type Workspace = ReturnType<typeof useWorkspace>

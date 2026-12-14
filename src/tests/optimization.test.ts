@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest'
 import {buildMatrix,type Matrix} from '../optimization/matrix'
-import {incidentMatch,visitStop} from '../optimization/constraints'
+import {incidentMatch} from '../optimization/constraints'
 import {estimate,select,shortlist} from '../optimization/routeOptimizer'
 import {comparableScores,normalizeWeights} from '../optimization/scoring'
 import {defaultWeights,defaultWeather,type Candidate,type Incident} from '../types'
@@ -20,22 +20,17 @@ describe('directed route optimization',() => {
     [{seconds:100,meters:1400},null,{seconds:120,meters:950}],
     [{seconds:80,meters:1200},{seconds:115,meters:1100},null]
   ]
-  it('includes the original and considers earlier arrival at critical destinations', () => {
+  it('includes the original and finds the lower-cost sequence', () => {
     const plan=demoPlan()
     plan.stops=plan.stops.slice(0,2)
     expect(shortlist(plan,routeMatrix)).toEqual([[1,2],[2,1]])
-    expect(estimate(plan,routeMatrix,[2,1]).priority).toBeLessThan(estimate(plan,routeMatrix,[1,2]).priority)
+    expect(estimate(plan,routeMatrix,[2,1]).seconds).toBeLessThan(estimate(plan,routeMatrix,[1,2]).seconds)
   })
-  it('enforces hard deadline feasibility and preserves the fixed final stop in optimized orders', () => {
+  it('preserves the fixed final stop in optimized orders', () => {
     const plan=demoPlan()
     plan.stops=plan.stops.slice(0,2)
-    plan.stops[1].deadline = new Date(Date.parse(plan.departure)+110000).toISOString()
-    plan.stops[1].hard = true
-    expect(estimate(plan,routeMatrix,[1,2]).missed).toBe(1)
-    expect(estimate(plan,routeMatrix,[2,1]).missed).toBe(0)
     plan.fixedEnd=plan.stops[0].id
     expect(shortlist(plan,routeMatrix)).toEqual([[1,2],[2,1]])
-    expect(visitStop(plan.stops[1],Date.parse(plan.departure)+120000).late).toBe(10000)
   })
   it('rejects geometric closure intersections only while the closure is relevant', () => {
     const now=Date.now()
@@ -47,24 +42,24 @@ describe('directed route optimization',() => {
   })
 })
 function candidate(patch:Partial<Candidate>={}) : Candidate {
-  return {order:[1],legs:[],timeline:[],elapsed:100,driving:80,distance:800,delay:null,noTraffic:null,toll:null,weather:null,weatherComplete:false,priority:8,violations:[],closure:'clear',score:null,coverage:0,...patch}
+  return {order:[1],legs:[],timeline:[],driving:100,distance:800,delay:null,noTraffic:null,toll:null,weather:null,weatherComplete:false,violations:[],closure:'clear',score:null,coverage:0,...patch}
 }
 describe('evidence-based ranking',() => {
   it('excludes missing tolls from the whole comparison, preserves unknown price and relabels cost result',()=>{
     const first=candidate({toll:{currency:'USD',amount:4}})
     const second=candidate({distance:900})
-    expect(comparableScores([first,second],defaultWeights)).toEqual(['duration','distance','priority'])
-    expect(first.coverage).toBeCloseTo(0.65)
+    expect(comparableScores([first,second],defaultWeights)).toEqual(['duration','distance'])
+    expect(first.coverage).toBeCloseTo(0.5625)
     expect(second.toll).toBeNull()
     expect(select([first,second],defaultWeights).results[2].label).toBe('Distance-based route')
     expect(parseToll({routes:[{distanceMeters:200,travelAdvisory:{tollInfo:{}}}]},demoLeg([37,-122],[37.01,-122],Date.now()))).toBeNull()
   })
-  it('keeps blocked and mandatory-late routes out of optimized results',()=>{
-    const blocked=candidate({elapsed:10,closure:'blocked'})
-    const late=candidate({elapsed:30,violations:['Mandatory deadline missed']})
-    const unverified=candidate({elapsed:40,closure:'unverified'})
+  it('keeps blocked and constraint violations out of optimized results',()=>{
+    const blocked=candidate({driving:10,closure:'blocked'})
+    const invalid=candidate({driving:30,violations:['Fixed final stop is out of order.']})
+    const unverified=candidate({driving:40,closure:'unverified'})
     const clear=candidate()
-    const result=select([blocked,late,unverified,clear],defaultWeights)
+    const result=select([blocked,invalid,unverified,clear],defaultWeights)
     expect(result.results[0].route).toBe(blocked)
     expect(result.results.slice(1).every(item=>item.route===clear)).toBe(true)
   })
@@ -81,7 +76,7 @@ describe('evidence-based ranking',() => {
   })
   it('uses normalized nonnegative weights and a safe all-zero fallback',()=>{
     expect(Object.values(normalizeWeights({...defaultWeights,distance:50})).reduce((a,b)=>a+b,0)).toBeCloseTo(1)
-    expect(normalizeWeights({duration:0,traffic:0,distance:0,toll:0,weather:0,priority:0}).weather).toBeCloseTo(1/6)
+    expect(normalizeWeights({duration:0,traffic:0,distance:0,toll:0,weather:0}).weather).toBeCloseTo(1/5)
   })
   it('grades severe weather and ignores missing fields in the numeric sample',()=>{
     expect(riskLabel(weatherRisk({rain:10,wind:12,visibility:9000,condition:'Rain'},defaultWeather))).toBe('Severe')
