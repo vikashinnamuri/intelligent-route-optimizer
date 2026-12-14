@@ -39,7 +39,7 @@ export async function resolveAddress(client: ApiClient, mode: Mode, key: string,
     return {query, matches, error: matches.length ? undefined : 'No matching addresses. Check the spelling or enter coordinates manually.'}
   } catch (error) {
     signal.throwIfAborted()
-    const detail = error instanceof ApiError ? error.status + (error.code ? ' (HTTP ' + error.code + ')' : '') : 'Address search failed'
+    const detail = error instanceof ApiError ? error.message : 'Address search failed'
     return {query, matches: [], error: detail + '. Try again or enter coordinates manually.'}
   }
 }

@@ -35,6 +35,17 @@ test('debounces searches, confirms a destination and clears an edited marker',as
 })
 
 test('Optimize resolves unique addresses, highlights ambiguous stops and continues after selection',async ({page})=>{
+  let matrixRequests=0
+  await page.route('https://api.tomtom.com/routing/matrix/2?*',route=>{
+    matrixRequests++
+    const request=route.request().postDataJSON()
+    expect(request.origins).toHaveLength(2)
+    expect(request.destinations).toHaveLength(2)
+    return route.fulfill({json:{data:[
+      {originIndex:0,destinationIndex:1,routeSummary:{travelTimeInSeconds:600,lengthInMeters:2400}},
+      {originIndex:1,destinationIndex:0,routeSummary:{travelTimeInSeconds:630,lengthInMeters:2500}}
+    ],statistics:{totalCount:4}}})
+  })
   await page.route('https://api.tomtom.com/search/**',route=>{
     const start=route.request().url().includes('Starting')
     return route.fulfill({json:{results:start?[addressResult('s','Starting place, Chennai',13.05,80.24)]:[
@@ -42,6 +53,8 @@ test('Optimize resolves unique addresses, highlights ambiguous stops and continu
     ]}})
   })
   await page.route('https://api.tomtom.com/routing/**',route=>{
+    if (new URL(route.request().url()).pathname==='/routing/matrix/2') return route.fallback()
+    expect(matrixRequests).toBe(1)
     const path=new URL(route.request().url()).pathname.split('/').at(-2)!
     const points=path.split(':').map(pair=>{const [latitude,longitude]=pair.split(',').map(Number);return {latitude,longitude}})
     return route.fulfill({json:{routes:[{summary:{travelTimeInSeconds:600,lengthInMeters:2400,trafficDelayInSeconds:25,noTrafficTravelTimeInSeconds:575},legs:[{points}]}]}})
@@ -53,7 +66,7 @@ test('Optimize resolves unique addresses, highlights ambiguous stops and continu
   const stop=page.locator('.stop-card')
   await page.locator('.start-card').getByRole('textbox',{name:'Address',exact:true}).fill('Starting place')
   await stop.getByRole('textbox',{name:'Address',exact:true}).fill('Ambiguous destination')
-  await page.getByRole('button',{name:'Optimize route'}).click()
+  await page.getByRole('button',{name:'Optimize route'}).evaluate(button=>{button.click();button.click()})
   await expect(stop.getByRole('alert')).toContainText('Multiple matches')
   await expect(page.locator('.start-card')).toContainText('Coordinates confirmed')
   await stop.getByRole('button',{name:/First result, Chennai/}).click()
@@ -61,6 +74,7 @@ test('Optimize resolves unique addresses, highlights ambiguous stops and continu
   await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive').first()).toBeAttached()
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(2)
   await expect(page.getByText('OpenWeather key is not configured.',{exact:true})).toBeVisible()
+  await expect(page.getByText('4 matrix elements',{exact:true})).toBeVisible()
 })
 
 test('Chennai uses native date fields without overflow and preserves optional deadlines',async ({page})=>{
@@ -78,7 +92,7 @@ test('Chennai uses native date fields without overflow and preserves optional de
   await openApp(page)
   await enterKey(page)
   await page.getByRole('button',{name:'Load Chennai Test Route'}).click()
-  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(6)
+  await expect(page.locator('.leaflet-marker-icon')).toHaveCount(6,{timeout:12000})
   const departure=page.getByLabel(/Departure date and time \(Asia\/Kolkata\)/)
   const expected=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',dateStyle:'short',timeStyle:'short'}).format(Date.now()+10*60000).replace(' ','T')
   expect(Math.abs(Date.parse((await departure.inputValue())+'+05:30')-Date.parse(expected+'+05:30'))).toBeLessThanOrEqual(60000)

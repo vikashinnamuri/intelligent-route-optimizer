@@ -3,7 +3,7 @@ import {ApiError} from './client'
 export const stages = {
   inputs: ['Validating inputs', 'Browser'],
   addresses: ['Resolving addresses', 'TomTom Geocoding'],
-  matrix: ['Fetching travel matrix', 'TomTom Routing'],
+  matrix: ['Fetching travel matrix', 'TomTom Matrix Routing v2 / Routing'],
   traffic: ['Retrieving traffic information', 'TomTom Routing'],
   closures: ['Checking road closures', 'TomTom Traffic Incidents'],
   tolls: ['Retrieving toll information', 'Google Routes and TomTom'],
@@ -53,7 +53,7 @@ export async function stageTask<T>(start: StartStage, stage: Stage, signal: Abor
     return value
   } catch (error) {
     // API errors expose only a status category. General errors may contain request URLs.
-    const detail = error instanceof ApiError ? error.status + (error.code ? ' (HTTP '+error.code+')' : '') : 'Stage could not complete.'
+    const detail = error instanceof ApiError ? error.message : 'Stage could not complete.'
     finish(signal.aborted ? 'Cancelled' : 'Failed', signal.aborted ? 'Cancelled by user.' : detail)
     throw error
   }
