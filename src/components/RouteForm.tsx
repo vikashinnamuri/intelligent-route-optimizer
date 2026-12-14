@@ -1,10 +1,9 @@
 import {useEffect,useRef,type ReactNode} from 'react'
 import {ArrowDown,ArrowUp,LocateFixed,MapPin,Plus,Search,Trash2} from 'lucide-react'
-import type {Place, Plan, Priority, Stop, Vehicle} from '../types'
+import type {Place, Plan, Vehicle} from '../types'
 import type {Workspace} from '../hooks/useWorkspace'
 import {newStop} from '../services/demo'
 import {confirmAddress} from '../services/geocoding'
-import {localTime} from '../utils/time'
 import {validAddress,validPoint} from '../utils/validation'
 
 
@@ -70,9 +69,9 @@ function FieldIssues({items}: {items?:string[]}) {
   return items?.length ? <ul className="field-issues" role="alert">{items.map(item => <li key={item}>{item}</li>)}</ul> : null
 }
 export function RouteForm({workspace}: {workspace:Workspace}) {
-  const {plan,updatePlan,mode,progress,issues,warnings} = workspace
+  const {plan,updatePlan,mode,progress,issues} = workspace
   const set = (patch:Partial<Plan>, resolvedId?:string) => updatePlan({...plan,...patch},resolvedId)
-  const change = (id:string,patch:Partial<Stop>,confirmed?:boolean) => set({stops:plan.stops.map(stop => stop.id===id?{...stop,...patch}:stop)},confirmed?id:undefined)
+  const change = (id:string,patch:Partial<Place>,confirmed?:boolean) => set({stops:plan.stops.map(stop => stop.id===id?{...stop,...patch}:stop)},confirmed?id:undefined)
   function move(index:number,direction:number) {
     const stops=[...plan.stops]
     const [stop]=stops.splice(index,1)
@@ -80,7 +79,7 @@ export function RouteForm({workspace}: {workspace:Workspace}) {
     set({stops})
   }
   return <section className="panel route-config">
-    <div className="panel-heading"><div><h2>Route configuration</h2><p>Set your departure and confirm each stop.</p></div><MapPin size={21}/></div>
+    <div className="panel-heading"><div><h2>Route configuration</h2><p>Enter a starting location and confirm your destinations.</p></div><MapPin size={21}/></div>
     <fieldset disabled={!!progress}>
       <button className="button secondary" type="button" disabled={!!workspace.testing} onClick={() => void workspace.loadChennai()}><MapPin size={16}/> Load Chennai Test Route</button>
       <FieldIssues items={issues.plan}/>
@@ -90,19 +89,11 @@ export function RouteForm({workspace}: {workspace:Workspace}) {
       </div>
       <div className="section-line"><h3>Destinations</h3><span className="muted small">{plan.stops.length} / 10</span></div>
       <div className="stop-list">{plan.stops.map((stop,index) => <StopDisclosure key={stop.id} attention={!validPoint(stop.point) || !!issues[stop.id]} invalid={!!issues[stop.id]}>
-        <summary><span className="stop-icon">{index+1}</span><span className="stop-label"><strong>{stop.name || 'Destination '+(index+1)}</strong><small>{stop.address || 'Enter an address'}</small>{validPoint(stop.point)&&<small className="confirmed">Coordinates confirmed</small>}</span><span className={'priority '+stop.priority.toLowerCase()}>{stop.priority}</span></summary>
+        <summary><span className="stop-icon">{index+1}</span><span className="stop-label"><strong>{stop.name || 'Destination '+(index+1)}</strong><small>{stop.address || 'Enter an address'}</small>{validPoint(stop.point)&&<small className="confirmed">Coordinates confirmed</small>}</span></summary>
         <div className="stop-fields">
           <label className="field">Destination name<input value={stop.name} onChange={event => change(stop.id,{name:event.target.value})}/></label>
           <Address place={stop} onChange={(place,confirmed) => change(stop.id,place,confirmed)} workspace={workspace}/>
           <FieldIssues items={issues[stop.id]}/>
-          {warnings[stop.id] && <p className="small wait-warning">{warnings[stop.id]}</p>}
-          <div className="field-grid">
-            <label className="field">Priority<select value={stop.priority} onChange={event => change(stop.id,{priority:event.target.value as Priority})}>{['Critical','High','Medium','Low'].map(priority => <option key={priority}>{priority}</option>)}</select></label>
-            <label className="field">Service (min)<input type="number" min="0" max="1440" value={stop.minutes} onChange={event => change(stop.id,{minutes:Number(event.target.value)})}/></label>
-          </div>
-          <label className="field">Earliest service time<input type="datetime-local" value={stop.ready} onChange={event => change(stop.id,{ready:event.target.value})}/></label>
-          <label className="field">Arrival deadline<input type="datetime-local" value={stop.deadline} onChange={event => change(stop.id,{deadline:event.target.value,hard:!!event.target.value && stop.hard})}/></label>
-          <label className="check"><input type="checkbox" checked={stop.hard} disabled={!stop.deadline} onChange={event => change(stop.id,{hard:event.target.checked})}/> Mandatory deadline</label>
           <div className="stop-actions">
             <button type="button" className="icon-button" aria-label={'Move stop '+(index+1)+' up'} disabled={!index} onClick={()=>move(index,-1)}><ArrowUp size={16}/></button>
             <button type="button" className="icon-button" aria-label={'Move stop '+(index+1)+' down'} disabled={index===plan.stops.length-1} onClick={()=>move(index,1)}><ArrowDown size={16}/></button>
@@ -112,8 +103,6 @@ export function RouteForm({workspace}: {workspace:Workspace}) {
       </StopDisclosure>)}</div>
       <button className="button dashed" type="button" disabled={plan.stops.length>=10} onClick={()=>set({stops:[...plan.stops,newStop()]})}><Plus size={17}/> Add destination</button>
       <div className="plan-options">
-        <label className="field">Departure date and time ({plan.timeZone ?? 'device local time'})<input type="datetime-local" value={plan.departure} min={mode==='Live'?localTime(new Date(),plan.timeZone):undefined} aria-invalid={!!issues.departure || undefined} onChange={event => set({departure:event.target.value})}/></label>
-        <FieldIssues items={issues.departure}/>
         <label className="field">Vehicle<select value={plan.vehicle} onChange={event => set({vehicle:event.target.value as Vehicle})}><option value="car">Car</option><option value="truck">Truck</option><option value="motorcycle">Motorcycle</option></select></label>
         <label className="field">Fixed final destination<select value={plan.fixedEnd} disabled={plan.returnToStart} onChange={event => set({fixedEnd:event.target.value})}><option value="">Any destination</option>{plan.stops.map((stop,index) => <option key={stop.id} value={stop.id}>{stop.name||'Destination '+(index+1)}</option>)}</select></label>
         <label className="check"><input type="checkbox" checked={plan.returnToStart} onChange={event => set({returnToStart:event.target.checked,fixedEnd:''})}/> Return to starting location</label>

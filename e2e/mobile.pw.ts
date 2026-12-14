@@ -41,6 +41,7 @@ test('Optimize resolves unique addresses, highlights ambiguous stops and continu
     const request=route.request().postDataJSON()
     expect(request.origins).toHaveLength(2)
     expect(request.destinations).toHaveLength(2)
+    expect(request.options.departAt).toBe('now')
     return route.fulfill({json:{data:[
       {originIndex:0,destinationIndex:1,routeSummary:{travelTimeInSeconds:600,lengthInMeters:2400}},
       {originIndex:1,destinationIndex:0,routeSummary:{travelTimeInSeconds:630,lengthInMeters:2500}}
@@ -77,7 +78,7 @@ test('Optimize resolves unique addresses, highlights ambiguous stops and continu
   await expect(page.getByText('4 matrix elements',{exact:true})).toBeVisible()
 })
 
-test('Chennai uses native date fields without overflow and preserves optional deadlines',async ({page})=>{
+test('Chennai loads confirmed stops without exposing scheduling or priority fields',async ({page})=>{
   const names=['Mogappair West','Adyar','Kilpauk','Kotturpuram','Sholinganallur','Tambaram']
   await page.route('https://api.tomtom.com/search/**',route=>{
     const url=new URL(route.request().url())
@@ -93,26 +94,18 @@ test('Chennai uses native date fields without overflow and preserves optional de
   await enterKey(page)
   await page.getByRole('button',{name:'Load Chennai Test Route'}).click()
   await expect(page.locator('.leaflet-marker-icon')).toHaveCount(6,{timeout:12000})
-  const departure=page.getByLabel(/Departure date and time \(Asia\/Kolkata\)/)
-  const expected=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',dateStyle:'short',timeStyle:'short'}).format(Date.now()+10*60000).replace(' ','T')
-  expect(Math.abs(Date.parse((await departure.inputValue())+'+05:30')-Date.parse(expected+'+05:30'))).toBeLessThanOrEqual(60000)
   const cards=page.locator('.stop-card')
   await expect(cards).toHaveCount(5)
   const card=cards.first()
   if (!(await card.evaluate((element:HTMLDetailsElement)=>element.open))) await card.locator('summary').click()
-  await expect(card.getByLabel('Arrival deadline')).toHaveValue('')
-  await expect(card.getByLabel('Earliest service time')).toHaveValue('')
-  await expect(card.getByLabel('Service (min)')).toHaveValue('10')
-  await card.getByLabel('Priority').selectOption('High')
-  await expect(card.getByLabel('Priority')).toHaveValue('High')
-  const deadline='2020-01-01T09:00'
-  await card.getByLabel('Arrival deadline').fill(deadline)
-  await page.getByRole('button',{name:'Optimize route'}).click()
-  await expect(card.getByRole('alert')).toContainText('Arrival deadline must be after departure.')
-  await expect(card.getByLabel('Arrival deadline')).toHaveValue(deadline)
+  for (const label of ['Earliest service time','Arrival deadline','Departure date and time','Service (min)','Priority']) {
+    await expect(page.getByLabel(label)).toHaveCount(0)
+  }
+  await expect(page.locator('input[type="datetime-local"]')).toHaveCount(0)
+  await expect(card.getByLabel('Destination name')).toHaveValue('Adyar')
   const widths=await page.evaluate(()=>{
     const root=document.documentElement
-    const fields=[...document.querySelectorAll('input[type="datetime-local"],select')].filter(field=>field.getClientRects().length)
+    const fields=[...document.querySelectorAll('input,select')].filter(field=>field.getClientRects().length)
     return {page:root.scrollWidth,viewport:root.clientWidth,fields:fields.every(field=>{
       const box=field.getBoundingClientRect(), parent=field.parentElement!.getBoundingClientRect()
       return box.left>=parent.left-1 && box.right<=parent.right+1

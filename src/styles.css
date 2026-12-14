@@ -62,10 +62,6 @@ nav a:hover,nav a.nav-active{color:#fff;background:#29473e}
 .stop-label{display:grid;min-width:0;flex:1;font-size:.84rem}
 .stop-label small{color:var(--muted);font-size:.7rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stop-fields{margin-top:9px}
-.priority{display:inline-block;white-space:nowrap;padding:3px 6px;border-radius:5px;font-weight:680;font-size:.67rem;background:#e9efed;color:#3c5b50}
-.priority.critical{background:#f8e8e7;color:#8d3b40}
-.priority.high{background:#faeddb;color:#80541d}
-.priority.medium{background:#e8f0fb;color:#335989}
 .field{display:grid;gap:4px;font-size:.78rem;font-weight:640;min-width:0}
 .field input,.field select{width:100%;min-width:0;max-width:100%;border:1px solid #cfded6;border-radius:7px;padding:7px 8px;background:#fff;min-height:42px;color:var(--ink);font-size:16px}
 .field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -133,17 +129,12 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;padding
 @media(max-width:480px){nav{width:100%}.topbar-inner{gap:4px}.intro{padding-top:23px}.topbar nav a{padding-inline:8px}.panel-heading{padding:13px}.route-config fieldset{padding:10px}.mode-strip button{margin-left:0}.run-panel .button{width:100%}.map-legend .chip{min-height:38px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
-/* Keep native WebKit date controls within their grid track and retain the system picker. */
-.field > input[type="datetime-local"]{display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;text-align:start}
-.field > input[type="datetime-local"]::-webkit-date-and-time-value{min-inline-size:0;max-inline-size:100%;text-align:start}
-.field > input[type="datetime-local"]::-webkit-datetime-edit{padding:0;min-inline-size:0}
 .field > select{overflow:hidden;text-overflow:ellipsis}
 .input-action > input{flex:1 1 0%;min-inline-size:0}
 .address-feedback:not(:empty){margin-top:5px}
 .confirmed,.stop-label small.confirmed{color:var(--accent);font-weight:700}
 .invalid-card,.field input[aria-invalid="true"]{border-color:#af3c44}
 .field-issues{display:grid;gap:3px;padding:0;margin:6px 0;list-style:none;color:#a52c34;font-size:.78rem;overflow-wrap:anywhere}
-.wait-warning{color:#784f1d}
 .matches button{min-height:44px;overflow-wrap:anywhere}
 .stop-actions .icon-button{min-width:44px;min-height:44px}
 .map-key{padding:0 13px 11px}

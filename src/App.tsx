@@ -51,7 +51,7 @@ export default function App() {
         </div>
         <div className="work-grid"><RouteForm workspace={workspace}/><div className="stack">
           <RouteMap plan={displayed??plan} results={displayed?selection.results:[]} active={selectedIndex} setActive={setActive} mode={mode}/>
-          <div className="panel run-panel"><div><strong aria-live="polite">{progress || 'Find the best eligible route'}</strong><p aria-live="polite">{notice || (progress?'You can cancel the remaining requests.':'Compare duration, distance, closures, weather, and stop priorities.')}</p></div>
+          <div className="panel run-panel"><div><strong aria-live="polite">{progress || 'Find the best eligible route'}</strong><p aria-live="polite">{notice || (progress?'You can cancel the remaining requests.':'Compare routes by driving time, distance, and road conditions.')}</p></div>
             {progress?<button type="button" className="button secondary" onClick={workspace.cancel}>Cancel</button>:<button type="button" className="button primary" disabled={!!testing} onClick={()=>{setActive(3);void workspace.run()}}><Zap size={17}/> Optimize route</button>}</div>
           {displayed && !usable && <div className="mode-strip">Select an evaluated route in the comparison to inspect its details.</div>}
           <MetricCards route={usable}/>
