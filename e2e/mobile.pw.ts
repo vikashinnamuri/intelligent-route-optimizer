@@ -9,6 +9,33 @@ async function enterKey(page:Page) {
   await page.getByLabel('TOMTOM_API_KEY',{exact:true}).fill('mock-browser-test')
   await page.getByRole('link',{name:'Dashboard',exact:true}).click()
 }
+test('remembers provider keys after reload and forgets them when disabled',async ({page})=>{
+  await openApp(page)
+  await page.getByRole('link',{name:'API Settings',exact:true}).click()
+  const fields=['TOMTOM_API_KEY','GOOGLE_MAPS_API_KEY','OPENWEATHER_API_KEY']
+  for (const label of fields) await page.getByLabel(label,{exact:true}).fill('sample-'+label)
+  await page.getByRole('checkbox',{name:'Remember API keys on this device'}).check()
+  await page.reload()
+  for (const label of fields) await expect(page.getByLabel(label,{exact:true})).toHaveValue('sample-'+label)
+  await page.getByRole('checkbox',{name:'Remember API keys on this device'}).uncheck()
+  await page.reload()
+  for (const label of fields) await expect(page.getByLabel(label,{exact:true})).toHaveValue('')
+})
+
+test('reports TomTom server failures with the actual status and redacted details',async ({page})=>{
+  await page.route('https://api.tomtom.com/search/**',route=>route.fulfill({
+    status:500,headers:{'Retry-After':'20','Access-Control-Expose-Headers':'Retry-After'},
+    json:{detailedError:{code:'InternalServerError',message:'The server was unable to complete your request for test-secret-key'}}
+  }))
+  await openApp(page)
+  await page.getByRole('link',{name:'API Settings',exact:true}).click()
+  const provider=page.locator('.provider').filter({has:page.getByLabel('TOMTOM_API_KEY',{exact:true})})
+  await provider.getByLabel('TOMTOM_API_KEY',{exact:true}).fill('test-secret-key')
+  await provider.getByRole('button',{name:'Test connection'}).click()
+  await expect(provider.getByRole('status')).toContainText('Provider unavailable (HTTP 500)')
+  await expect(provider.getByRole('status')).toContainText('InternalServerError')
+  await expect(provider.getByRole('status')).toContainText('[redacted]')
+})
 const addressResult=(id:string,address:string,lat:number,lon:number)=>({id,address:{freeformAddress:address},position:{lat,lon}})
 
 test('debounces searches, confirms a destination and clears an edited marker',async ({page})=>{

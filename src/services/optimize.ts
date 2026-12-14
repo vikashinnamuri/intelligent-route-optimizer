@@ -10,10 +10,8 @@ import {weather,weatherRisk} from './openweather'
 import {geocode,incidents,route} from './tomtom'
 import {fetchTravelMatrix} from './tomtom/matrix'
 import {stageTask,type StartStage} from './stages'
+import type {Keys} from './credentials'
 
-export type Keys = Record<Provider,string>
-export const providers: Provider[] = ['TomTom','Google Routes','OpenWeather']
-export const emptyKeys: Keys = {'TomTom':'','Google Routes':'','OpenWeather':''}
 export async function testConnection(client:ApiClient,keys:Keys,provider:Provider,signal:AbortSignal) {
   const a:Point = [37.7955,-122.3937]
   if (provider==='TomTom') {

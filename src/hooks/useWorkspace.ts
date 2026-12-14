@@ -4,19 +4,27 @@ import {defaultWeather,defaultWeights} from '../types'
 import {select} from '../optimization/routeOptimizer'
 import {ApiClient,ApiError,type Connection} from '../services/client'
 import {demoPlan,emptyPlan} from '../services/demo'
-import {emptyKeys,optimize,testConnection,type Keys} from '../services/optimize'
+import {optimize,testConnection} from '../services/optimize'
+import {loadCredentials,saveCredentials} from '../services/credentials'
 import {chennaiPlan} from '../services/chennai'
 import {confirmAddress,unambiguousMatch} from '../services/geocoding'
 import {createStageTracker,stages,type StageLog,type StartStage} from '../services/stages'
 import {inspectPlan,validAddress,validPoint} from '../utils/validation'
 import {useAddressSearch} from './useAddressSearch'
 
-const freshConnections = ():Record<Provider,Connection|string> => ({'TomTom':'Not configured','Google Routes':'Not configured','OpenWeather':'Not configured'})
 export function useWorkspace() {
   const [mode,setMode] = useState<Mode>('Demo')
   const [plan,setPlan] = useState<Plan>(demoPlan)
-  const [keys,setKeys] = useState<Keys>(emptyKeys)
-  const [connections,setConnections] = useState(freshConnections)
+  const [credentials] = useState(loadCredentials)
+  const [keys,setKeys] = useState(credentials.keys)
+  const [rememberKeys,setRemember] = useState(credentials.remember)
+  const [storageError,setStorageError] = useState('')
+  const [connections,setConnections] = useState<Record<Provider,Connection|'Not tested'|'Request rejected'>>(() => ({
+    'TomTom': credentials.keys.TomTom?'Not tested':'Not configured',
+    'Google Routes': credentials.keys['Google Routes']?'Not tested':'Not configured',
+    'OpenWeather': credentials.keys.OpenWeather?'Not tested':'Not configured'
+  }))
+  const [connectionErrors,setConnectionErrors] = useState<Partial<Record<Provider,string>>>({})
   const [weights,setWeights] = useState<Weights>(defaultWeights)
   const [rules,setRules] = useState<WeatherRules>(defaultWeather)
   const [limit,setLimit] = useState(4)
@@ -74,9 +82,18 @@ export function useWorkspace() {
   function setKey(provider:Provider,value:string) {
     client.clearProvider(provider)
     if (provider==='TomTom') address.reset()
-    setKeys(current => ({...current,[provider]:value.trim()}))
+    const next = {...keys,[provider]:value.trim()}
+    setKeys(next)
+    if (rememberKeys) setStorageError(saveCredentials(next,true)?'':'This browser could not update your saved keys.')
     setConnections(current => ({...current,[provider]:value.trim()?'Not tested':'Not configured'}))
+    setConnectionErrors(current => ({...current,[provider]:undefined}))
     if (mode==='Live') clearResults()
+  }
+  function setRememberKeys(remember:boolean) {
+    if (saveCredentials(keys,remember)) {
+      setRemember(remember)
+      setStorageError('')
+    } else setStorageError(remember?'This browser could not save your keys.':'This browser could not remove your saved keys.')
   }
   function begin() {
     const aborter = new AbortController()
@@ -187,12 +204,14 @@ export function useWorkspace() {
   async function test(provider:Provider) {
     if (testing || progress) return
     setTesting(provider)
+    setConnectionErrors(current => ({...current,[provider]:undefined}))
     const aborter=new AbortController()
     try {
       await testConnection(client,keys,provider,aborter.signal)
       setConnections(current => ({...current,[provider]:'Connected'}))
     } catch (error) {
-      setConnections(current => ({...current,[provider]:error instanceof ApiError && error.status!=='Request rejected' ? error.status:'API permission unavailable'}))
+      setConnections(current => ({...current,[provider]:error instanceof ApiError?error.status:'Request rejected'}))
+      setConnectionErrors(current => ({...current,[provider]:error instanceof ApiError?error.message:'Connection test could not complete.'}))
     } finally {setTesting(null)}
   }
   function changeBudget(value:number) {
@@ -201,6 +220,6 @@ export function useWorkspace() {
     setBudget(next)
   }
   return {mode,plan,updatePlan,changeMode,keys,setKey,connections,client,weights,setWeights,rules,setRules,limit,setLimit,progress,notice,run,cancel,test,testing,selection,runPlan,budget,changeBudget,revision,
-    issues,address,loadChennai,stageLog}
+    issues,address,loadChennai,stageLog,rememberKeys,setRememberKeys,storageError,connectionErrors}
 }
 export type Workspace = ReturnType<typeof useWorkspace>

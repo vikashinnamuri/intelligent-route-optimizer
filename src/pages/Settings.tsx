@@ -3,7 +3,7 @@ import {metrics} from '../types'
 import type {Provider} from '../types'
 import type {Workspace} from '../hooks/useWorkspace'
 import {normalizeWeights} from '../optimization/scoring'
-import {providers} from '../services/optimize'
+import {providers} from '../services/credentials'
 import {metricNames} from '../components/Results'
 
 const keyNames:Record<Provider,string> = {'TomTom':'TOMTOM_API_KEY','Google Routes':'GOOGLE_MAPS_API_KEY','OpenWeather':'OPENWEATHER_API_KEY'}
@@ -15,12 +15,19 @@ export function Settings({workspace}: {workspace:Workspace}) {
   const {connections,keys,testing,progress,weights,rules,client} = workspace
   const normalized=normalizeWeights(weights)
   return <div className="settings-grid">
-    <section className="panel"><div className="panel-heading"><div><h2>API settings</h2><p>Credentials stay in this tab’s memory until reload.</p></div><KeyRound size={21}/></div>
+    <section className="panel"><div className="panel-heading"><div><h2>API settings</h2><p>Configure provider keys and test their connections.</p></div><KeyRound size={21}/></div>
       <div className="panel-content stack"><p className="muted">Connection tests call the real APIs from this browser and count toward your session limit. Restrict keys at the provider and check billing and free allowances before running live optimization.</p>
+        <div>
+          <label className="check"><input type="checkbox" checked={workspace.rememberKeys} disabled={!!progress || !!testing}
+            onChange={event=>workspace.setRememberKeys(event.target.checked)}/> Remember API keys on this device</label>
+          <p className="small muted">Use this on a device you trust. Clearing browser data removes saved keys.</p>
+          {workspace.storageError && <p className="small danger" role="status">{workspace.storageError}</p>}
+        </div>
         {providers.map(provider => <div className="provider" key={provider}>
           <div className="section-line"><strong>{provider}</strong><span className={'chip '+(connections[provider]==='Connected'?'selected':'')}>{testing===provider?'Testing…':connections[provider]}</span></div>
           <label className="field">{keyNames[provider]}<input type="password" autoComplete="off" spellCheck={false} autoCapitalize="off" value={keys[provider]} disabled={!!testing || !!progress} onChange={event=>workspace.setKey(provider,event.target.value)}/></label>
           <button className="button secondary" type="button" disabled={!keys[provider] || !!testing || !!progress} onClick={()=>void workspace.test(provider)}>Test connection</button>
+          {workspace.connectionErrors[provider] && <p className="small danger" role="status">{workspace.connectionErrors[provider]}</p>}
           <dl className="usage-counters">{usageFields.map(([field,label])=><div key={field}><dt>{label}</dt><dd>{client.usage[provider][field]}</dd></div>)}</dl>
           {client.paused(provider) && <p className="small danger">Requests paused by provider quota{Number.isFinite(client.paused(provider))?' until '+new Date(client.paused(provider)!).toLocaleTimeString():'. Check usage with the provider.'}</p>}
         </div>)}
