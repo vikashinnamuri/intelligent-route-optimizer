@@ -72,7 +72,7 @@ export function useWorkspace() {
     clearResults()
   }
   function setKey(provider:Provider,value:string) {
-    client.clearCache()
+    client.clearProvider(provider)
     if (provider==='TomTom') address.reset()
     setKeys(current => ({...current,[provider]:value.trim()}))
     setConnections(current => ({...current,[provider]:value.trim()?'Not tested':'Not configured'}))
@@ -189,7 +189,6 @@ export function useWorkspace() {
     setTesting(provider)
     const aborter=new AbortController()
     try {
-      client.clearCache()
       await testConnection(client,keys,provider,aborter.signal)
       setConnections(current => ({...current,[provider]:'Connected'}))
     } catch (error) {

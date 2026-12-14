@@ -9,6 +9,7 @@ import {demoIncidents,demoLeg} from './demo'
 import {googleRoute,toll} from './google'
 import {weather,weatherRisk} from './openweather'
 import {geocode,incidents,route} from './tomtom'
+import {fetchTravelMatrix} from './tomtom/matrix'
 import {stageTask,type StartStage} from './stages'
 import {planTime} from '../utils/time'
 
@@ -18,7 +19,7 @@ export const emptyKeys: Keys = {'TomTom':'','Google Routes':'','OpenWeather':''}
 export async function testConnection(client:ApiClient,keys:Keys,provider:Provider,signal:AbortSignal) {
   const a:Point = [37.7955,-122.3937]
   if (provider==='TomTom') {
-    const matches = await geocode(client,keys[provider],'Ferry Building, San Francisco',signal)
+    const matches = await geocode(client,keys[provider],'Ferry Building, San Francisco',signal,true)
     if (!matches.length) throw new ApiError('Request rejected')
   } else if (provider==='Google Routes') {
     await googleRoute(client,keys[provider],a,[37.8008,-122.411],Date.now(),false,signal,true)
@@ -38,10 +39,6 @@ function workerShortlist(plan:Plan,matrix:Matrix,limit:number,signal:AbortSignal
     worker.postMessage({plan,matrix,limit})
   })
 }
-function isFatal(error: unknown, signal: AbortSignal) {
-  signal.throwIfAborted()
-  return error instanceof ApiError && ['Invalid credentials','API permission unavailable','Not configured','Quota exceeded','CORS or network failure'].includes(error.status)
-}
 async function optional<T>(task:Promise<T>,signal:AbortSignal):Promise<T|null> {
   try {return await task} catch {signal.throwIfAborted();return null}
 }
@@ -49,24 +46,25 @@ export async function optimize(plan:Plan,mode:Mode,client:ApiClient,keys:Keys,ru
   const points = [plan.start,...plan.stops].map(place => place.point!)
   const start = planTime(plan.departure,plan.timeZone)
   if (mode==='Live' && start < Date.now()) throw new Error('Departure is now in the past. Choose a new departure time.')
-  const lookup = async (from:number,to:number,time:number,detailed = false) => mode==='Demo'
-    ? [demoLeg(points[from],points[to],time),...(detailed?[demoLeg(points[from],points[to],time,true)]:[])]
-    : route(client,keys.TomTom,points[from],points[to],time,plan.vehicle,plan.avoidTolls,signal,detailed)
-  let fatal:unknown
-  const matrix = await stageTask(startStage,'matrix',signal,async () => {
-    let missing = 0
-    const data = await buildMatrix(points.length,async (from,to) => {
-      if (fatal) return null
-      try {return (await lookup(from,to,start))[0]} catch (error) {
-        if (isFatal(error,signal)) fatal=error
-        missing++
-        return null
-      }
-    },signal)
-    if (fatal) throw fatal
-    return {data,missing}
-  },'Some directed legs were unavailable.',result=>result.missing>0)
-  const orders = await stageTask(startStage,'sequence',signal,()=>workerShortlist(plan,matrix.data,limit,signal))
+  const lookup = async (from:number,to:number,time:number) => mode==='Demo'
+    ? [demoLeg(points[from],points[to],time),demoLeg(points[from],points[to],time,true)]
+    : route(client,keys.TomTom,points[from],points[to],time,plan.vehicle,plan.avoidTolls,signal)
+  const endMatrix = startStage('matrix')
+  let matrix: Matrix
+  try {
+    if (mode==='Demo') {
+      matrix = await buildMatrix(points.length,async (from,to)=>demoLeg(points[from],points[to],start),signal)
+      endMatrix()
+    } else {
+      const result = await fetchTravelMatrix(client,keys.TomTom,points,start,plan.vehicle,plan.avoidTolls,signal,progress)
+      matrix = result.data
+      endMatrix(result.missing?'Partial':'Complete',result.source+(result.missing?' '+result.missing+' directed legs unavailable.':''))
+    }
+  } catch (error) {
+    endMatrix(signal.aborted?'Cancelled':'Failed',signal.aborted?'Cancelled by user.':error instanceof ApiError?error.message:'Matrix request failed.')
+    throw error
+  }
+  const orders = await stageTask(startStage,'sequence',signal,()=>workerShortlist(plan,matrix,limit,signal))
   const routes:Candidate[] = []
   for (const [index,order] of orders.entries()) {
     signal.throwIfAborted()
@@ -79,7 +77,7 @@ export async function optimize(plan:Plan,mode:Mode,client:ApiClient,keys:Keys,ru
     let error:string|undefined
     for (const [from,to] of edgeOrder(order,plan.returnToStart)) {
       try {
-        const paths = await stageTask(startStage,'traffic',signal,()=>lookup(from,to,time,true),
+        const paths = await stageTask(startStage,'traffic',signal,()=>lookup(from,to,time),
           'Routing returned geometry but no complete traffic baseline.',
           paths=>paths.every(path=>path.delay===null || path.noTraffic===null))
         let chosen: {leg:Leg; incidents:Incident[]; incidentReceived?:number; closure:LegDetail['closure']} | undefined
@@ -133,7 +131,7 @@ export async function optimize(plan:Plan,mode:Mode,client:ApiClient,keys:Keys,ru
         }
       } catch (failure) {
         signal.throwIfAborted()
-        error = failure instanceof ApiError ? failure.status : 'Detailed routing failed.'
+        error = failure instanceof ApiError ? failure.message : 'Detailed routing failed.'
         break
       }
     }
@@ -152,7 +150,7 @@ export async function optimize(plan:Plan,mode:Mode,client:ApiClient,keys:Keys,ru
       priority:priorityPenalty(timeline,start),violations,error,
       closure:legs.some(item => item.closure==='blocked') ? 'blocked' : error || legs.some(item => item.closure==='unverified') ? 'unverified':'clear',score:null,coverage:0})
     final(error?'Failed':'Complete',error)
-    if (mode==='Live' && client.used>=client.budget) break
+    if (mode==='Live' && (client.used>=client.budget || client.paused('TomTom'))) break
   }
   return routes
 }

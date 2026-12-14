@@ -19,7 +19,7 @@ export async function weather(client: ApiClient,key: string,point: Point,time: n
   if (!test && (time < Date.now()-60*60000 || time > Date.now()+5*86400000)) return null
   const [lat,lon] = point.map(x => x.toFixed(2))
   const url = endpoint('https://api.openweathermap.org/data/2.5/'+(forecast?'forecast':'weather'),{lat,lon,units:'metric',appid:key})
-  const response = await client.get<Observation & {list?:Observation[]}>('OpenWeather',test?'Connection test':forecast?'3-hour forecast':'Current weather',lat+','+lon,url,signal)
+  const response = await client.get<Observation & {list?:Observation[]}>('OpenWeather',test?'Connection test':forecast?'3-hour forecast':'Current weather',lat+','+lon,url,signal,undefined,{ttlMs:test?0:60000})
   const data = forecast ? response.list?.reduce<Observation | undefined>((best,item) => !best || Math.abs(item.dt*1000-time)<Math.abs(best.dt*1000-time) ? item:best,undefined) : response
   if (!data || !data.main || !data.wind || !Number.isFinite(data.dt) || Math.abs(data.dt*1000-time) > (forecast ? 2: 2.5)*3600000) return null
   const condition = data.weather?.[0]?.main ?? 'Unknown'

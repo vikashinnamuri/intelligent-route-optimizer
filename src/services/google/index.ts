@@ -61,7 +61,7 @@ export async function googleRoute(client: ApiClient,key: string,a: Point,b: Poin
   })
   const request = await client.get<GoogleResponse>('Google Routes',test?'Connection test':'Toll estimate',body,new URL('https://routes.googleapis.com/directions/v2:computeRoutes'),signal,{
     method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':test?'routes.distanceMeters':'routes.distanceMeters,routes.polyline.encodedPolyline,routes.travelAdvisory.tollInfo'},body
-  })
+  },{ttlMs:test?0:60000})
   if (!request.routes?.length) throw new ApiError('Request rejected')
   return request
 }

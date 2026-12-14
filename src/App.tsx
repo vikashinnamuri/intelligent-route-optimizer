@@ -42,7 +42,11 @@ export default function App() {
         <div className="overview">
           <article><small>Destinations</small><strong>{plan.stops.length}<span> / 10</span></strong></article>
           <article><small>Optimization status</small><strong className="overview-status">{progress?'Running':displayed?(selection.poolSize?'Completed':'No eligible route'):'Ready'}</strong></article>
-          <article><small>API requests</small><strong>{client.used}<span> / {workspace.budget}</span></strong><div className="usage-detail">{providers.map(provider=><span key={provider}>{provider}: {client.counts[provider]}</span>)}</div></article>
+          <article><small>Requests attempted</small><strong>{client.used}<span> / {workspace.budget}</span></strong><div className="usage-detail">
+            <span>{client.totalUsage.successful} successful</span><span>{client.totalUsage.failed} failed</span>
+            <span>{client.totalUsage.matrixElements} matrix elements</span><span>{client.totalUsage.cacheHits} cache hits</span>
+            <span>{client.totalUsage.rateLimited} rate-limited</span><a href="#settings">Usage by provider</a>
+          </div></article>
           <article><small>API connections</small><div className="connections">{providers.map(provider=><a key={provider} href="#settings"><span className={'status-dot '+(connections[provider]==='Connected'?'live':'')}/>{provider}<span className="connection-state">{connections[provider]}</span></a>)}</div></article>
         </div>
         <div className="work-grid"><RouteForm workspace={workspace}/><div className="stack">

@@ -34,23 +34,36 @@ export function parseRoutes(data: RoutingResponse): Leg[] {
   for (const leg of result) leg.alternatives = result.filter(other => other !== leg).map(other => other.meters)
   return result
 }
-export async function geocode(client: ApiClient, key: string, query: string, signal: AbortSignal) {
+export async function geocode(client: ApiClient, key: string, query: string, signal: AbortSignal, test = false) {
   if (!key) throw new ApiError('Not configured')
   const params: Record<string,string> = {key,limit:'5'}
   if (/,\s*India$/i.test(query)) params.countrySet='IN'
   const url = endpoint(base + '/search/2/geocode/' + encodeURIComponent(query) + '.json', params)
-  return parseGeocoding(await client.get<SearchResponse>('TomTom','Address search',query.toLowerCase(),url,signal))
+  return parseGeocoding(await client.get<SearchResponse>('TomTom',test?'Geocoding connection test':'Address search',query.toLowerCase(),url,signal,undefined,{ttlMs:test?0:15*60000}))
 }
-export async function route(client: ApiClient, key: string, a: Point, b: Point, time: number, vehicle: Vehicle, avoid: boolean, signal: AbortSignal, detailed = false): Promise<Leg[]> {
+async function routingRequest(client: ApiClient, key: string, a: Point, b: Point, time: number, vehicle: Vehicle, avoid: boolean, signal: AbortSignal, detailed: boolean) {
   if (!key) throw new ApiError('Not configured')
   const path = [a,b].map(p => p.join(',')).join(':')
   // TomTom refuses past departAt values. Omit departAt for departures within the next minute.
   const bucket = time > Date.now()+60000 ? new Date(Math.ceil(time/60000)*60000).toISOString() : ''
-  const params: Record<string,string> = {key,traffic:'true',travelMode:vehicle,routeType:'fastest',computeTravelTimeFor:'all',sectionType:'tollRoad',maxAlternatives:detailed?'2':'0'}
+  const params: Record<string,string> = {key,traffic:'true',travelMode:vehicle,routeType:'fastest',maxAlternatives:detailed?'2':'0'}
+  if (detailed) {
+    params.computeTravelTimeFor = 'all'
+    params.sectionType = 'tollRoad'
+  } else params.routeRepresentation = 'summaryOnly'
   if (bucket) params.departAt = bucket
   if (avoid) params.avoid = 'tollRoads'
   const url = endpoint(base + '/routing/1/calculateRoute/' + path + '/json',params)
-  const response = await client.get<RoutingResponse>('TomTom',detailed?'Detailed routing':'Matrix routing',[path,bucket,vehicle,avoid].join('|'),url,signal)
+  return client.get<RoutingResponse>('TomTom',detailed?'Detailed routing':'Routing fallback pair',[path,bucket,vehicle,avoid].join('|'),url,signal,undefined,{ttlMs:detailed?60000:0})
+}
+export async function routingCost(client: ApiClient,key: string,a: Point,b: Point,time: number,vehicle: Vehicle,avoid: boolean,signal: AbortSignal) {
+  const summary = (await routingRequest(client,key,a,b,time,vehicle,avoid,signal,false)).routes?.[0]?.summary
+  if (!summary || !Number.isFinite(summary.travelTimeInSeconds) || summary.travelTimeInSeconds<0 ||
+      !Number.isFinite(summary.lengthInMeters) || summary.lengthInMeters<0) return null
+  return {seconds:summary.travelTimeInSeconds,meters:summary.lengthInMeters}
+}
+export async function route(client: ApiClient, key: string, a: Point, b: Point, time: number, vehicle: Vehicle, avoid: boolean, signal: AbortSignal): Promise<Leg[]> {
+  const response = await routingRequest(client,key,a,b,time,vehicle,avoid,signal,true)
   const legs = parseRoutes(response)
   if (!legs.length) throw new ApiError('Request rejected')
   return legs.map(leg => ({...leg,received:client.timestamp(response),coarseTraffic: time < Date.now()-60000}))
